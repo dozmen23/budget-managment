@@ -1,0 +1,42 @@
+# Veritabanı ve İşlem Dokümantasyonu
+
+Proje, yerel veri saklama işlemleri için **SQLite** veritabanını kullanmaktadır. Veritabanı yönetimi, UI katmanından izole edilmiş servis tabanlı bir mimari (Service Layer Pattern) ile kurgulanmıştır.
+
+### 1. Veritabanı Şeması
+
+Proje `budget.db` dosyasında aşağıdaki 4 temel tabloyu barındırır:
+
+| Tablo Adı | Sütunlar (Columns) | Açıklama |
+| :--- | :--- | :--- |
+| **users** | `id` (PK), `username`, `password`, `session_token`, `session_expiry`, `created_at` | Kullanıcı kimlik doğrulama verileri ve oturum durumu. |
+| **incomes** | `id` (PK), `user_id` (FK), `amount`, `title`, `is_recurring`, `date`, `start_date`, `frequency`, `description` | Kullanıcıya ait tüm gelir kayıtları. |
+| **expenses** | `id` (PK), `user_id` (FK), `title`, `amount`, `is_subscription`, `date`, `start_date`, `frequency`, `category`, `description` | Giderler ve abonelik (subscription) kayıtları. |
+| **user_settings** | `user_id` (PK, FK), `theme`, `language`, `currency`, `created_at`, `updated_at` | Kullanıcıya özel tema, dil ve para birimi ayarları. |
+
+### 2. Operasyon Analizi (CRUD & UI Eşleşmesi)
+
+Aşağıdaki tablo, sistemdeki veritabanı işlemlerinin (Create, Read, Update, Delete) hangi kod parçacıklarında gerçekleştiğini ve arayüzde (UI) hangi ekranlara karşılık geldiğini göstermektedir.
+
+| İşlem Adı | Tablo | İşlem Türü | SQL Mantığı (Özet) | İlgili Pencere (GUI) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Kayıt Ol** | `users` | **Create** | `INSERT INTO users ...` | `RegisterView` |
+| **Giriş Yap** | `users` | **Read/Update** | `SELECT * FROM users` (Kontrol) <br> `UPDATE users SET session...` | `LoginView` |
+| **Oturum Kontrol** | `users` | **Read** | `SELECT * FROM users ...` (Token doğrulama) | *Uygulama açılışı / Splash* |
+| **Çıkış Yap** | `users` | **Update** | `UPDATE users SET session_token=NULL ...` | `SettingsView` |
+| **Gelir Ekle** | `incomes` | **Create** | `INSERT INTO incomes ...` | `IncomeView` |
+| **Gider Ekle** | `expenses` | **Create** | `INSERT INTO expenses ...` | `ExpenseView` |
+| **İşlem Listesi** | `incomes`, `expenses` | **Read** | `SELECT ... FROM incomes UNION SELECT ... FROM expenses` | `TransactionListView` |
+| **Abonelikleri Gör**| `expenses` | **Read** | `SELECT ... FROM expenses WHERE is_subscription=1` | `SubscriptionView` |
+| **İstatistik/Özet** | `incomes`, `expenses` | **Read** | `SELECT SUM(amount) ... GROUP BY category/date` | `DashboardView`, `StatisticsView` |
+| **Ayarları Güncelle**| `user_settings` | **Update** | `UPDATE user_settings ...` | `SettingsView` |
+| **Ayar Okuma** | `user_settings` | **Read** | `SELECT * FROM user_settings ...` | *Tüm Pencereler (Theme/Lang)* |
+
+> **Not:** Kod tabanında `delete_income` fonksiyonu (`IncomeService` içinde) tanımlanmış olsa da, mevcut UI pencerelerinde henüz silme işlemini tetikleyen bir buton bulunmamaktadır.
+
+### 3. Mimari ve Bağlantı Yöntemi
+
+*   **Veritabanı Motoru:** Python standart kütüphanesi `sqlite3`.
+*   **Bağlantı Yönetimi:** `database/connection.py` üzerindeki `get_connection()` fonksiyonu her işlemde taze bir bağlantı üretir ve **Foreign Key** desteğini (`PRAGMA foreign_keys = ON`) aktif eder. Bağlantı nesneleri `sqlite3.Row` fabrikasını kullanarak sütunlara isimle erişim sağlar.
+*   **Tasarım Deseni:**
+    *   **Katmanlı Mimari:** UI (Arayüz) kodları, veritabanı ile asla doğrudan konuşmaz. Tüm veri erişim istekleri `services/` klasörü altındaki servis sınıflarına (`IncomeService`, `AuthService` vb.) iletilir.
+    *   **Data Mapper / DAO:** Servisler, Python nesneleri ile SQL sorguları arasındaki dönüşümü manuel olarak yönetir (ORM yerine doğrudan SQL kullanımı tercih edilmiştir, bu da performansı artırır).

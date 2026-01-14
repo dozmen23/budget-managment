@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+*.db
+app.log
+.venv
+session.json
+config.json
+.DS_Store
+**/.DS_Store
+budget.sqbpro

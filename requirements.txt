@@ -1,0 +1,11 @@
+# requirements.txt
+# --------------------------------------------------
+# Projede kullanılan Python paketlerini listeler.
+# pip install -r requirements.txt ile kurulum yapılır.
+# --------------------------------------------------
+
+tkinter 
+matplotlib 
+pillow 
+babel 
+sqlite3 
